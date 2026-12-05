@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <enum id="org.gnome.shell.extensions.gnome-dock.position">
+    <value nick="bottom" value="0"/>
+    <value nick="top" value="1"/>
+    <value nick="left" value="2"/>
+    <value nick="right" value="3"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.gnome-dock.indicator">
+    <value nick="dot" value="0"/>
+    <value nick="dash" value="1"/>
+    <value nick="hidden" value="2"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.gnome-dock.click-action">
+    <value nick="focus" value="0"/>
+    <value nick="cycle" value="1"/>
+    <value nick="minimize" value="2"/>
+    <value nick="new-window" value="3"/>
+    <value nick="quit" value="4"/>
+    <value nick="nothing" value="5"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.gnome-dock.scroll-action">
+    <value nick="nothing" value="0"/>
+    <value nick="cycle" value="1"/>
+    <value nick="workspace" value="2"/>
+  </enum>
+
+  <schema id="org.gnome.shell.extensions.gnome-dock" path="/org/gnome/shell/extensions/gnome-dock/">
+    <key name="position" enum="org.gnome.shell.extensions.gnome-dock.position">
+      <default>'bottom'</default>
+      <summary>Position</summary>
+    </key>
+    <key name="icon-size" type="i">
+      <default>48</default>
+      <range min="16" max="128"/>
+      <summary>Icon size</summary>
+    </key>
+    <key name="spacing" type="i">
+      <default>8</default>
+      <range min="0" max="64"/>
+      <summary>Spacing between icons</summary>
+    </key>
+    <key name="padding-top" type="i">
+      <default>8</default>
+      <range min="0" max="64"/>
+      <summary>Top padding</summary>
+    </key>
+    <key name="padding-right" type="i">
+      <default>8</default>
+      <range min="0" max="64"/>
+      <summary>Right padding</summary>
+    </key>
+    <key name="padding-bottom" type="i">
+      <default>8</default>
+      <range min="0" max="64"/>
+      <summary>Bottom padding</summary>
+    </key>
+    <key name="padding-left" type="i">
+      <default>8</default>
+      <range min="0" max="64"/>
+      <summary>Left padding</summary>
+    </key>
+    <key name="icon-padding" type="i">
+      <default>4</default>
+      <range min="0" max="32"/>
+      <summary>Icon padding</summary>
+    </key>
+    <key name="edge-margin" type="i">
+      <default>8</default>
+      <range min="0" max="128"/>
+      <summary>Margin from the screen edge</summary>
+    </key>
+    <key name="border-radius" type="i">
+      <default>18</default>
+      <range min="0" max="48"/>
+      <summary>Corner radius</summary>
+    </key>
+    <key name="background-opacity" type="i">
+      <default>85</default>
+      <range min="0" max="100"/>
+      <summary>Background opacity</summary>
+    </key>
+    <key name="indicator-style" enum="org.gnome.shell.extensions.gnome-dock.indicator">
+      <default>'dot'</default>
+      <summary>Running-application indicator</summary>
+    </key>
+    <key name="dot-size" type="i">
+      <default>6</default>
+      <range min="1" max="64"/>
+      <summary>Dot size</summary>
+    </key>
+    <key name="dot-radius" type="i">
+      <default>6</default>
+      <range min="0" max="32"/>
+      <summary>Dot corner radius</summary>
+    </key>
+    <key name="dash-length" type="i">
+      <default>20</default>
+      <range min="1" max="128"/>
+      <summary>Dash length</summary>
+    </key>
+    <key name="dash-width" type="i">
+      <default>4</default>
+      <range min="1" max="32"/>
+      <summary>Dash thickness</summary>
+    </key>
+    <key name="dash-radius" type="i">
+      <default>4</default>
+      <range min="0" max="32"/>
+      <summary>Dash corner radius</summary>
+    </key>
+    <key name="dash-color" type="s">
+      <default>"#ffffff"</default>
+      <summary>Dash color</summary>
+    </key>
+    <key name="indicator-gap" type="i">
+      <default>4</default>
+      <range min="0" max="32"/>
+      <summary>Gap between the icon and the indicator</summary>
+    </key>
+    <key name="magnify" type="b">
+      <default>true</default>
+      <summary>Magnify icons on hover</summary>
+    </key>
+    <key name="hover-highlight" type="b">
+      <default>true</default>
+      <summary>Gray highlight behind a hovered icon</summary>
+    </key>
+    <key name="hover-scale" type="i">
+      <default>200</default>
+      <range min="100" max="400"/>
+      <summary>Hover magnification, percent</summary>
+    </key>
+    <key name="hover-duration" type="i">
+      <default>140</default>
+      <range min="0" max="500"/>
+      <summary>Time for icons to return to rest, milliseconds</summary>
+    </key>
+    <key name="magnify-spread" type="i">
+      <default>3</default>
+      <range min="1" max="8"/>
+      <summary>Magnification spread, in icon sizes</summary>
+    </key>
+    <key name="show-favorites" type="b">
+      <default>true</default>
+      <summary>Show favorite applications</summary>
+    </key>
+    <key name="show-running" type="b">
+      <default>true</default>
+      <summary>Show running applications</summary>
+    </key>
+    <key name="isolate-workspaces" type="b">
+      <default>false</default>
+      <summary>Current workspace only</summary>
+    </key>
+    <key name="show-apps" type="b">
+      <default>true</default>
+      <summary>Show applications button</summary>
+    </key>
+    <key name="hide-built-in-dock" type="b">
+      <default>true</default>
+      <summary>Hide the built-in dock</summary>
+    </key>
+    <key name="intellihide" type="b">
+      <default>true</default>
+      <summary>Hide the dock when a window covers it</summary>
+    </key>
+    <key name="built-in-dock-suppressed" type="b">
+      <default>false</default>
+      <summary>Built-in dock was hidden by this extension</summary>
+    </key>
+    <key name="click-action" enum="org.gnome.shell.extensions.gnome-dock.click-action">
+      <default>'minimize'</default>
+      <summary>Left click</summary>
+    </key>
+    <key name="shift-click-action" enum="org.gnome.shell.extensions.gnome-dock.click-action">
+      <default>'minimize'</default>
+      <summary>Shift and left click</summary>
+    </key>
+    <key name="middle-click-action" enum="org.gnome.shell.extensions.gnome-dock.click-action">
+      <default>'new-window'</default>
+      <summary>Middle click</summary>
+    </key>
+    <key name="scroll-action" enum="org.gnome.shell.extensions.gnome-dock.scroll-action">
+      <default>'cycle'</default>
+      <summary>Scroll wheel</summary>
+    </key>
+  </schema>
+</schemalist>
