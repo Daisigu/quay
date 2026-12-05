@@ -36,18 +36,12 @@ import {dockActorStyle, iconActorStyle} from './style.js';
 const EDGE_PX = 8;
 const HIDE_DELAY_MS = 400;
 
-interface Scaled {
-    applyScale(scale: number, duration: number): void;
-}
-
 export class Dock {
     readonly actor: St.Widget;
     readonly trigger: St.Widget;
 
     #box: St.BoxLayout;
-    #icons = new Map<string, DockIcon>();
-    #apps = new Map<Clutter.Actor, Shell.App>();
-    #scaled = new Map<Clutter.Actor, Scaled>();
+    #icons = new Map<Clutter.Actor, DockIcon>();
     #tracker: SignalTracker;
     #iconOrientation: Clutter.Orientation = Clutter.Orientation.VERTICAL;
     #appliedStyle = '';
@@ -99,7 +93,6 @@ export class Dock {
             accessible_name: translate('Applications'),
         });
         this.#appsButton.add_child(this.#appsFace.plate);
-        this.#scaled.set(this.#appsButton, this.#appsFace);
         this.#addAppsClick();
 
         this.actor = new St.Widget({
@@ -161,17 +154,16 @@ export class Dock {
         }
 
         const nextIds = new Set(items.map(item => item.appId));
-        for (const [appId, icon] of this.#icons) {
-            if (nextIds.has(appId))
+        for (const icon of [...this.#icons.values()]) {
+            if (nextIds.has(icon.appId))
                 continue;
             this.#box.remove_child(icon.actor);
-            this.#scaled.delete(icon.actor);
+            this.#icons.delete(icon.actor);
             icon.destroy();
-            this.#icons.delete(appId);
         }
 
         items.forEach((item, index) => {
-            const existing = this.#icons.get(item.appId);
+            const existing = this.#iconForId(item.appId);
             if (existing) {
                 existing.setOrientation(this.#iconOrientation);
                 existing.update(item, snapshot);
@@ -188,14 +180,9 @@ export class Dock {
                     this.#onMenu(open);
                 },
             );
-            this.#icons.set(item.appId, icon);
-            this.#scaled.set(icon.actor, icon);
+            this.#icons.set(icon.actor, icon);
             this.#box.insert_child_at_index(icon.actor, index);
         });
-
-        this.#apps.clear();
-        for (const icon of this.#icons.values())
-            this.#apps.set(icon.actor, icon.app);
 
         this.#syncApps(snapshot, items.length);
         this.#syncHighlight(snapshot.hoverHighlight);
@@ -212,8 +199,6 @@ export class Dock {
         for (const icon of this.#icons.values())
             icon.destroy();
         this.#icons.clear();
-        this.#apps.clear();
-        this.#scaled.clear();
         this.trigger.destroy();
         this.actor.destroy();
     }
@@ -298,7 +283,12 @@ export class Dock {
                 snapshot.hoverScale / 100,
             );
         children.forEach((child, index) => {
-            this.#scaled.get(child)?.applyScale(scales[index] ?? 1, duration);
+            const scale = scales[index] ?? 1;
+            if (child === this.#appsButton) {
+                this.#appsFace.applyScale(scale, duration);
+                return;
+            }
+            this.#icons.get(child)?.applyScale(scale, duration);
         });
     }
 
@@ -358,9 +348,9 @@ export class Dock {
     #appForEvent(event: Clutter.Event): Shell.App | null {
         let actor: Clutter.Actor | null = event.get_source();
         while (actor) {
-            const app = this.#apps.get(actor);
-            if (app)
-                return app;
+            const icon = this.#icons.get(actor);
+            if (icon)
+                return icon.app;
             actor = actor.get_parent();
         }
         return null;
@@ -560,6 +550,14 @@ export class Dock {
         this.#appliedX = Number.NaN;
         this.#appliedY = Number.NaN;
         this.#syncVisibility(false);
+    }
+
+    #iconForId(appId: string): DockIcon | undefined {
+        for (const icon of this.#icons.values()) {
+            if (icon.appId === appId)
+                return icon;
+        }
+        return undefined;
     }
 
     #onMenu(open: boolean): void {
