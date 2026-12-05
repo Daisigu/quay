@@ -1,0 +1,233 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: gnome-dock\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "GNOME Dock"
+msgstr "Док GNOME"
+
+msgid "Dock for favorite and running applications."
+msgstr "Док: избранные и запущенные приложения."
+
+msgid "Applications"
+msgstr "Приложения"
+
+msgid "Dock"
+msgstr "Док"
+
+msgid "Position"
+msgstr "Положение"
+
+msgid "Screen edge"
+msgstr "Край экрана"
+
+msgid "Margin from the edge"
+msgstr "Отступ от края"
+
+msgid "Hiding"
+msgstr "Скрытие"
+
+msgid "Hide under windows"
+msgstr "Прятать под окнами"
+
+msgid "Only when the focused window covers the dock. The dock stays while the pointer is on it"
+msgstr "Только если окно в фокусе перекрывает док. Пока курсор на доке, он остаётся"
+
+msgid "Contents"
+msgstr "Состав"
+
+msgid "Favorites"
+msgstr "Избранное"
+
+msgid "Pinned applications"
+msgstr "Закреплённые приложения"
+
+msgid "Running"
+msgstr "Запущенные"
+
+msgid "Applications with windows that are not pinned"
+msgstr "Приложения с окнами, которых нет в избранном"
+
+msgid "This workspace only"
+msgstr "Только этот рабочий стол"
+
+msgid "Windows on other workspaces show no indicator and stay out of the list"
+msgstr "Чужие окна не показывают точку и не попадают в список"
+
+msgid "Applications button"
+msgstr "Кнопка приложений"
+
+msgid "Opens the applications overview"
+msgstr "Открывает обзор приложений"
+
+msgid "Built-in dock"
+msgstr "Штатный док"
+
+msgid "Hide Ubuntu Dock"
+msgstr "Скрывать Ubuntu Dock"
+
+msgid "While this extension is enabled"
+msgstr "Пока это расширение включено"
+
+msgid "Appearance"
+msgstr "Внешний вид"
+
+msgid "Icons"
+msgstr "Иконки"
+
+msgid "Size"
+msgstr "Размер"
+
+msgid "Spacing"
+msgstr "Шаг"
+
+msgid "Inner padding"
+msgstr "Внутренний отступ"
+
+msgid "Indicator"
+msgstr "Индикатор"
+
+msgid "Style"
+msgstr "Вид"
+
+msgid "Gap from the icon"
+msgstr "Отступ от иконки"
+
+msgid "Dot"
+msgstr "Точка"
+
+msgid "Corner radius"
+msgstr "Скругление"
+
+msgid "Dash"
+msgstr "Чёрточка"
+
+msgid "Length"
+msgstr "Длина"
+
+msgid "Thickness"
+msgstr "Ширина"
+
+msgid "Color"
+msgstr "Цвет"
+
+msgid "Panel"
+msgstr "Панель"
+
+msgid "Top padding"
+msgstr "Отступ сверху"
+
+msgid "Right padding"
+msgstr "Отступ справа"
+
+msgid "Bottom padding"
+msgstr "Отступ снизу"
+
+msgid "Left padding"
+msgstr "Отступ слева"
+
+msgid "Background opacity"
+msgstr "Прозрачность фона"
+
+msgid "Percent"
+msgstr "Проценты"
+
+msgid "Hover"
+msgstr "Наведение"
+
+msgid "Wave"
+msgstr "Волна"
+
+msgid "Magnify"
+msgstr "Увеличение"
+
+msgid "The icon under the pointer grows on a cosine, and neighbors grow less. The row does not slide"
+msgstr "Иконка под курсором растёт по косинусу, соседние меньше. Ряд не сдвигается"
+
+msgid "Maximum"
+msgstr "Максимум"
+
+msgid "Percent. 100 leaves the size unchanged"
+msgstr "Проценты. 100 не меняет размер"
+
+msgid "Width"
+msgstr "Ширина"
+
+msgid "How far the wave reaches, in icon sizes"
+msgstr "Дальность волны в размерах иконки"
+
+msgid "Return"
+msgstr "Возврат"
+
+msgid "Milliseconds until the icons settle back"
+msgstr "Миллисекунды, пока иконки встают на место"
+
+msgid "Highlight"
+msgstr "Подсветка"
+
+msgid "Gray background"
+msgstr "Серый фон"
+
+msgid "Rectangle behind the icon on hover"
+msgstr "Прямоугольник за иконкой при наведении"
+
+msgid "Clicks"
+msgstr "Нажатия"
+
+msgid "Buttons"
+msgstr "Кнопки"
+
+msgid "Left click"
+msgstr "Левый клик"
+
+msgid "Shift and left click"
+msgstr "Shift и левый клик"
+
+msgid "Middle click"
+msgstr "Средний клик"
+
+msgid "Scroll wheel"
+msgstr "Колесо"
+
+msgid "Scroll"
+msgstr "Прокрутка"
+
+msgid "Bottom"
+msgstr "Снизу"
+
+msgid "Top"
+msgstr "Сверху"
+
+msgid "Left"
+msgstr "Слева"
+
+msgid "Right"
+msgstr "Справа"
+
+msgid "Hidden"
+msgstr "Скрыт"
+
+msgid "Open or raise"
+msgstr "Открыть или показать"
+
+msgid "Cycle windows"
+msgstr "Переключать окна"
+
+msgid "Open or minimize"
+msgstr "Открыть или свернуть"
+
+msgid "New window"
+msgstr "Новое окно"
+
+msgid "Quit"
+msgstr "Закрыть приложение"
+
+msgid "Nothing"
+msgstr "Ничего"
+
+msgid "Switch workspace"
+msgstr "Менять рабочий стол"
