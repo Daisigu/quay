@@ -79,7 +79,7 @@ export default class GnomeDockPreferences extends ExtensionPreferences {
 
 function dockPage(settings: Gio.Settings, _: Gettext): Adw.PreferencesPage {
     const page = new Adw.PreferencesPage({
-        title: _('Dock'),
+        title: _('Quay'),
         icon_name: 'user-desktop-symbolic',
     });
     const place = new Adw.PreferencesGroup({title: _('Position')});

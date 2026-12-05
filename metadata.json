@@ -1,7 +1,7 @@
 {
   "uuid": "gnome-dock@bogd",
-  "name": "GNOME Dock",
-  "description": "Dock for favorite and running applications.",
+  "name": "Quay",
+  "description": "A dock for favorite and running applications.",
   "shell-version": ["50", "51"],
   "gettext-domain": "gnome-dock@bogd",
   "settings-schema": "org.gnome.shell.extensions.gnome-dock",

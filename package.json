@@ -1,10 +1,10 @@
 {
-  "name": "gnome-dock",
+  "name": "quay",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "license": "GPL-2.0-or-later",
-  "description": "Dock for GNOME Shell",
+  "description": "Quay, a dock for GNOME Shell",
   "devDependencies": {
     "@girs/adw-1": "4.9.0",
     "@girs/gjs": "4.9.0",
