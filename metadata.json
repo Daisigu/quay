@@ -1,9 +1,10 @@
 {
-  "uuid": "gnome-dock@bogd",
+  "uuid": "gnome-dock@daisigu",
   "name": "Quay",
   "description": "A dock for favorite and running applications.",
   "shell-version": ["50", "51"],
-  "gettext-domain": "gnome-dock@bogd",
+  "url": "https://github.com/Daisigu/quay",
+  "gettext-domain": "gnome-dock@daisigu",
   "settings-schema": "org.gnome.shell.extensions.gnome-dock",
   "version": 1
 }

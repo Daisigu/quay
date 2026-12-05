@@ -2,7 +2,7 @@
 
 import Gettext from 'gettext';
 
-const DOMAIN = 'gnome-dock@bogd';
+const DOMAIN = 'gnome-dock@daisigu';
 
 // Source strings are English. initTranslations() binds this domain to
 // locale/, and gettext returns the source string when no catalog matches.

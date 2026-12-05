@@ -1,4 +1,4 @@
-UUID := gnome-dock@bogd
+UUID := gnome-dock@daisigu
 ZIP := $(UUID).zip
 TSC := $(CURDIR)/node_modules/.bin/tsc
 LANGS := ru
