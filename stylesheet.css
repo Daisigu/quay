@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+.gnome-dock-icon {
+  background-color: transparent;
+}
+
+.gnome-dock-hover {
+  background-color: transparent;
+}
+
+.gnome-dock-icon:hover .gnome-dock-hover {
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+.gnome-dock-icon:active .gnome-dock-hover {
+  background-color: rgba(255, 255, 255, 0.28);
+}
+
+.gnome-dock-no-highlight .gnome-dock-icon:hover .gnome-dock-hover,
+.gnome-dock-no-highlight .gnome-dock-icon:active .gnome-dock-hover {
+  background-color: transparent;
+}
+
+.gnome-dock-dot {
+  background-color: rgb(255, 255, 255);
+}
