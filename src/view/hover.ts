@@ -19,25 +19,6 @@ export function animateScale(actor: Clutter.Actor, scale: number, duration: numb
     }));
 }
 
-export function animateShift(actor: Clutter.Actor, shift: number, horizontal: boolean, duration: number): void {
-    const x = horizontal ? shift : 0;
-    const y = horizontal ? 0 : shift;
-    if (duration <= 0) {
-        actor.remove_all_transitions();
-        actor.translation_x = x;
-        actor.translation_y = y;
-        return;
-    }
-
-    actor.remove_all_transitions();
-    actor.ease(easeProps({
-        translation_x: x,
-        translation_y: y,
-        duration,
-        mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-    }));
-}
-
 export function animatePosition(actor: Clutter.Actor, x: number, y: number, duration: number): void {
     if (duration <= 0) {
         actor.remove_all_transitions();

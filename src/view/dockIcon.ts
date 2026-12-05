@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import Clutter from 'gi://Clutter';
-import Graphene from 'gi://Graphene';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -13,21 +12,21 @@ import {PopupMenuManager} from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import type {DockItem} from '../model/dockModel.js';
 import {relevantWindows} from '../model/windows.js';
-import type {ClickAction, DockPosition, DockSettingsSnapshot} from '../settings.js';
+import type {ClickAction, DockSettingsSnapshot} from '../settings.js';
 import {SignalTracker} from '../signals.js';
 import {runClickAction} from './actions.js';
 import {bindBoxSpacing} from './boxSpacing.js';
-import {animateScale, animateShift} from './hover.js';
-import {iconActorStyle, iconPlateStyle, indicatorMetrics, indicatorStyle} from './style.js';
+import {menuSide} from './edge.js';
+import {asEvent} from './event.js';
+import {IconFace} from './iconFace.js';
+import {iconActorStyle, indicatorMetrics, indicatorStyle} from './style.js';
 
 export class DockIcon {
     readonly actor: St.Widget;
     readonly appId: string;
 
     #app: Shell.App;
-    #icon: St.Icon;
-    #plate: St.Widget;
-    #veil: St.Widget;
+    #face: IconFace;
     #dot: St.Widget;
     #stack: St.BoxLayout;
     #tracker: SignalTracker;
@@ -58,29 +57,8 @@ export class DockIcon {
         this.#tracker = tracker;
         this.#onMenu = onMenu;
 
-        this.#icon = new St.Icon({
-            gicon: item.app.get_icon(),
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this.#plate = new St.Widget({
-            style_class: 'gnome-dock-icon-plate',
-            reactive: false,
-            layout_manager: new Clutter.BinLayout(),
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER,
-            x_expand: false,
-            y_expand: false,
-            pivot_point: new Graphene.Point({x: 0.5, y: 0.5}),
-        });
-        this.#veil = new St.Widget({
-            style_class: 'gnome-dock-hover',
-            reactive: false,
-            x_expand: true,
-            y_expand: true,
-        });
-        this.#plate.add_child(this.#icon);
-        this.#plate.add_child(this.#veil);
+        this.#face = new IconFace(null);
+        this.#face.icon.gicon = item.app.get_icon();
         this.#dot = new St.Widget({
             style_class: 'gnome-dock-dot',
             reactive: false,
@@ -96,7 +74,7 @@ export class DockIcon {
             x_expand: false,
             y_expand: false,
         });
-        this.#stack.add_child(this.#plate);
+        this.#stack.add_child(this.#face.plate);
         this.#stack.add_child(this.#dot);
         this.#applyStackSpacing = bindBoxSpacing(
             this.#stack,
@@ -152,7 +130,7 @@ export class DockIcon {
         this.#middleClick = snapshot.middleClickAction;
         this.#isolate = snapshot.isolateWorkspaces;
         this.#menuSide = menuSide(snapshot.position);
-        this.setPivot(snapshot.position);
+        this.#face.setPivot(snapshot.position);
 
         const metricsKey = [
             snapshot.iconSize,
@@ -167,12 +145,7 @@ export class DockIcon {
             snapshot.indicatorGap,
         ].join(':');
         if (metricsKey !== this.#appliedMetrics) {
-            this.#icon.icon_size = snapshot.iconSize;
-            this.#plate.set_size(snapshot.iconSize, snapshot.iconSize);
-            this.#veil.set_size(snapshot.iconSize, snapshot.iconSize);
-            const plate = iconPlateStyle(snapshot.iconSize);
-            this.#plate.style = plate;
-            this.#veil.style = plate;
+            this.#face.layout(snapshot.iconSize);
             const metrics = indicatorMetrics(snapshot, this.#stack.orientation);
             this.#dot.set_size(metrics.width, metrics.height);
             this.#dot.style = indicatorStyle(metrics);
@@ -187,20 +160,15 @@ export class DockIcon {
         }
 
         const gicon = item.app.get_icon();
-        if (this.#icon.gicon !== gicon)
-            this.#icon.gicon = gicon;
+        if (this.#face.icon.gicon !== gicon)
+            this.#face.icon.gicon = gicon;
 
         const showIndicator = snapshot.indicatorStyle !== 'hidden' && item.running;
         this.#dot.opacity = showIndicator ? 255 : 0;
     }
 
-    setPivot(position: DockPosition): void {
-        this.#plate.pivot_point = pivotFor(position);
-    }
-
-    applyMagnify(scale: number, shift: number, horizontal: boolean, duration: number): void {
-        animateScale(this.#plate, scale, duration);
-        animateShift(this.actor, shift, horizontal, duration);
+    applyScale(scale: number, duration: number): void {
+        this.#face.applyScale(scale, duration);
     }
 
     destroy(): void {
@@ -278,45 +246,3 @@ export class DockIcon {
     }
 }
 
-function pivotFor(position: DockPosition): Graphene.Point {
-    switch (position) {
-        case 'bottom':
-            return new Graphene.Point({x: 0.5, y: 1});
-        case 'top':
-            return new Graphene.Point({x: 0.5, y: 0});
-        case 'left':
-            return new Graphene.Point({x: 0, y: 0.5});
-        case 'right':
-            return new Graphene.Point({x: 1, y: 0.5});
-        default: {
-            const unexpected: never = position;
-            throw new Error(`[gnome-dock] unknown position ${String(unexpected)}`);
-        }
-    }
-}
-
-function menuSide(position: DockPosition): St.Side {
-    switch (position) {
-        case 'bottom':
-            return St.Side.BOTTOM;
-        case 'top':
-            return St.Side.TOP;
-        case 'left':
-            return St.Side.LEFT;
-        case 'right':
-            return St.Side.RIGHT;
-        default: {
-            const unexpected: never = position;
-            throw new Error(`[gnome-dock] unknown position ${String(unexpected)}`);
-        }
-    }
-}
-
-function asEvent(value: unknown): Clutter.Event | null {
-    if (typeof value !== 'object' || value === null || !('type' in value))
-        return null;
-    const event = value as Clutter.Event;
-    if (typeof event.type !== 'function')
-        return null;
-    return event;
-}

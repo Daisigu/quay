@@ -2,7 +2,6 @@
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
-import Graphene from 'gi://Graphene';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -11,47 +10,34 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {translate} from '../i18n.js';
 import type {DockItem} from '../model/dockModel.js';
-import type {DockPosition, DockSettingsSnapshot, ScrollAction} from '../settings.js';
+import type {DockSettingsSnapshot} from '../settings.js';
 import {SignalTracker} from '../signals.js';
-import {runClickAction, switchWorkspace} from './actions.js';
+import {dockBlocked} from './autoHide.js';
 import {bindBoxSpacing} from './boxSpacing.js';
 import {DockIcon} from './dockIcon.js';
-import {animatePosition, animateScale, animateShift} from './hover.js';
+import {
+    approachGap,
+    barOrientation,
+    containsPoint,
+    edgeTrigger,
+    growAway,
+    iconStackOrientation,
+    placeOn,
+    tuckedSpot,
+    type ScreenRect,
+} from './edge.js';
+import {asEvent} from './event.js';
+import {animatePosition} from './hover.js';
+import {IconFace} from './iconFace.js';
 import {magnifySamples} from './magnify.js';
-import {dockActorStyle, iconActorStyle, iconPlateStyle} from './style.js';
-import {dockBlocked, edgeTrigger, tuckedSpot} from './autoHide.js';
+import {consumeScroll} from './scroll.js';
+import {dockActorStyle, iconActorStyle} from './style.js';
 
 const EDGE_PX = 8;
 const HIDE_DELAY_MS = 400;
 
-type DockOrientation = Clutter.Orientation.HORIZONTAL | Clutter.Orientation.VERTICAL;
-
-function crossAxis(orientation: DockOrientation): DockOrientation {
-    switch (orientation) {
-        case Clutter.Orientation.HORIZONTAL:
-            return Clutter.Orientation.VERTICAL;
-        case Clutter.Orientation.VERTICAL:
-            return Clutter.Orientation.HORIZONTAL;
-        default: {
-            const unexpected: never = orientation;
-            throw new Error(`[gnome-dock] unknown orientation ${String(unexpected)}`);
-        }
-    }
-}
-
-function orientationFor(position: DockPosition): DockOrientation {
-    switch (position) {
-        case 'bottom':
-        case 'top':
-            return Clutter.Orientation.HORIZONTAL;
-        case 'left':
-        case 'right':
-            return Clutter.Orientation.VERTICAL;
-        default: {
-            const unexpected: never = position;
-            throw new Error(`[gnome-dock] unknown position ${String(unexpected)}`);
-        }
-    }
+interface Scaled {
+    applyScale(scale: number, duration: number): void;
 }
 
 export class Dock {
@@ -61,29 +47,22 @@ export class Dock {
     #box: St.BoxLayout;
     #icons = new Map<string, DockIcon>();
     #apps = new Map<Clutter.Actor, Shell.App>();
+    #scaled = new Map<Clutter.Actor, Scaled>();
     #tracker: SignalTracker;
-    #iconOrientation: DockOrientation = Clutter.Orientation.VERTICAL;
+    #iconOrientation: Clutter.Orientation = Clutter.Orientation.VERTICAL;
     #appliedStyle = '';
     #spacing = 0;
     #applySpacing: () => void;
     #reportedZeroSize = false;
-    #scrollAction: ScrollAction = 'cycle';
-    #isolate = false;
     #scrollAccum = 0;
-    #hoverScale = 100;
-    #hoverDuration = 0;
-    #magnify = true;
-    #magnifySpread = 3;
-    #iconSize = 48;
+    #snapshot: DockSettingsSnapshot | null = null;
     #magnified = false;
     #homeX = 0;
     #homeY = 0;
     #slotWidth = 0;
     #slotHeight = 0;
     #monitorIndex = 0;
-    #monitorRect = {x: 0, y: 0, width: 0, height: 0};
-    #dockPosition: DockPosition = 'bottom';
-    #intellihide = true;
+    #monitorRect: ScreenRect = {x: 0, y: 0, width: 0, height: 0};
     #pointerInside = false;
     #shown = true;
     #overview = false;
@@ -93,9 +72,7 @@ export class Dock {
     #placed = false;
     #hideTimeout = 0;
     #appsButton: St.Widget;
-    #appsPlate: St.Widget;
-    #appsVeil: St.Widget;
-    #appsIcon: St.Icon;
+    #appsFace: IconFace;
 
     constructor(tracker: SignalTracker) {
         this.#tracker = tracker;
@@ -107,28 +84,7 @@ export class Dock {
             y_align: Clutter.ActorAlign.CENTER,
             clip_to_allocation: false,
         });
-        this.#appsIcon = new St.Icon({
-            icon_name: 'view-app-grid-symbolic',
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this.#appsPlate = new St.Widget({
-            reactive: false,
-            layout_manager: new Clutter.BinLayout(),
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER,
-            x_expand: false,
-            y_expand: false,
-            pivot_point: new Graphene.Point({x: 0.5, y: 0.5}),
-        });
-        this.#appsVeil = new St.Widget({
-            style_class: 'gnome-dock-hover',
-            reactive: false,
-            x_expand: true,
-            y_expand: true,
-        });
-        this.#appsPlate.add_child(this.#appsIcon);
-        this.#appsPlate.add_child(this.#appsVeil);
+        this.#appsFace = new IconFace('view-app-grid-symbolic');
         this.#appsButton = new St.Widget({
             name: 'gnome-dock-apps',
             style_class: 'gnome-dock-icon',
@@ -142,7 +98,8 @@ export class Dock {
             y_expand: false,
             accessible_name: translate('Applications'),
         });
-        this.#appsButton.add_child(this.#appsPlate);
+        this.#appsButton.add_child(this.#appsFace.plate);
+        this.#scaled.set(this.#appsButton, this.#appsFace);
         this.#addAppsClick();
 
         this.actor = new St.Widget({
@@ -188,16 +145,8 @@ export class Dock {
     }
 
     update(items: DockItem[], snapshot: DockSettingsSnapshot): void {
-        this.#scrollAction = snapshot.scrollAction;
-        this.#isolate = snapshot.isolateWorkspaces;
-        this.#hoverScale = snapshot.hoverScale;
-        this.#hoverDuration = snapshot.hoverDuration;
-        this.#magnify = snapshot.magnify;
-        this.#magnifySpread = snapshot.magnifySpread;
-        this.#iconSize = snapshot.iconSize;
-        this.#intellihide = snapshot.intellihide;
-        this.#syncHighlight(snapshot.hoverHighlight);
-        this.#appsPlate.pivot_point = pivotFor(snapshot.position);
+        this.#snapshot = snapshot;
+        this.#appsFace.setPivot(snapshot.position);
         this.#syncOrientation(snapshot.position);
 
         const style = dockActorStyle(snapshot);
@@ -216,6 +165,7 @@ export class Dock {
             if (nextIds.has(appId))
                 continue;
             this.#box.remove_child(icon.actor);
+            this.#scaled.delete(icon.actor);
             icon.destroy();
             this.#icons.delete(appId);
         }
@@ -239,6 +189,7 @@ export class Dock {
                 },
             );
             this.#icons.set(item.appId, icon);
+            this.#scaled.set(icon.actor, icon);
             this.#box.insert_child_at_index(icon.actor, index);
         });
 
@@ -247,9 +198,8 @@ export class Dock {
             this.#apps.set(icon.actor, icon.app);
 
         this.#syncApps(snapshot, items.length);
+        this.#syncHighlight(snapshot.hoverHighlight);
         this.#magnified = false;
-        this.#box.translation_x = 0;
-        this.#box.translation_y = 0;
         this.#paintMagnify(null, 0);
         this.#place(snapshot);
     }
@@ -263,6 +213,7 @@ export class Dock {
             icon.destroy();
         this.#icons.clear();
         this.#apps.clear();
+        this.#scaled.clear();
         this.trigger.destroy();
         this.actor.destroy();
     }
@@ -274,12 +225,12 @@ export class Dock {
             this.actor.add_style_class_name('gnome-dock-no-highlight');
     }
 
-    #syncOrientation(position: DockPosition): void {
-        const orientation = orientationFor(position);
+    #syncOrientation(position: DockSettingsSnapshot['position']): void {
+        const orientation = barOrientation(position);
         if (this.#box.orientation === orientation)
             return;
         this.#box.orientation = orientation;
-        this.#iconOrientation = crossAxis(orientation);
+        this.#iconOrientation = iconStackOrientation(position);
         for (const icon of this.#icons.values())
             icon.setOrientation(this.#iconOrientation);
     }
@@ -295,12 +246,7 @@ export class Dock {
         if (parent !== this.#box)
             this.#box.add_child(this.#appsButton);
         this.#appsButton.style = iconActorStyle(snapshot.iconPadding);
-        this.#appsIcon.icon_size = snapshot.iconSize;
-        this.#appsPlate.set_size(snapshot.iconSize, snapshot.iconSize);
-        this.#appsVeil.set_size(snapshot.iconSize, snapshot.iconSize);
-        const plate = iconPlateStyle(snapshot.iconSize);
-        this.#appsPlate.style = plate;
-        this.#appsVeil.style = plate;
+        this.#appsFace.layout(snapshot.iconSize);
         this.#box.set_child_at_index(this.#appsButton, count);
     }
 
@@ -318,16 +264,18 @@ export class Dock {
     }
 
     #trackMagnify(): void {
-        const active = this.#shown
+        const snapshot = this.#snapshot;
+        const active = snapshot !== null
+            && this.#shown
             && !this.#overview
-            && this.#magnify
-            && this.#hoverScale > 100
-            && this.#pointerOnIcons();
+            && snapshot.magnify
+            && snapshot.hoverScale > 100
+            && this.#pointerOnIcons(snapshot);
         if (!active) {
             if (!this.#magnified)
                 return;
             this.#magnified = false;
-            this.#paintMagnify(null, this.#hoverDuration);
+            this.#paintMagnify(null, snapshot?.hoverDuration ?? 0);
             return;
         }
         this.#magnified = true;
@@ -337,38 +285,30 @@ export class Dock {
     }
 
     #paintMagnify(cursor: number | null, duration: number): void {
+        const snapshot = this.#snapshot;
         const horizontal = this.#box.orientation === Clutter.Orientation.HORIZONTAL;
         const children = this.#box.get_children();
-        const centers = cursor === null ? [] : this.#restingCenters(horizontal);
-        const samples = cursor === null || centers === null
-            ? children.map(() => ({scale: 1, shift: 0}))
+        const centers = cursor === null ? null : this.#restingCenters(horizontal);
+        const scales = cursor === null || centers === null || snapshot === null
+            ? children.map(() => 1)
             : magnifySamples(
                 cursor,
                 centers,
-                this.#waveRange(horizontal),
-                this.#hoverScale / 100,
+                this.#waveRange(snapshot, horizontal),
+                snapshot.hoverScale / 100,
             );
         children.forEach((child, index) => {
-            const sample = samples[index] ?? {scale: 1, shift: 0};
-            const icon = this.#iconFor(child);
-            if (icon) {
-                icon.applyMagnify(sample.scale, sample.shift, horizontal, duration);
-                return;
-            }
-            if (child === this.#appsButton) {
-                animateScale(this.#appsPlate, sample.scale, duration);
-                animateShift(this.#appsButton, sample.shift, horizontal, duration);
-            }
+            this.#scaled.get(child)?.applyScale(scales[index] ?? 1, duration);
         });
     }
 
-    #waveRange(horizontal: boolean): number {
+    #waveRange(snapshot: DockSettingsSnapshot, horizontal: boolean): number {
         const children = this.#box.get_children();
         const first = children[0];
         const stride = first === undefined
-            ? this.#iconSize
+            ? snapshot.iconSize
             : (horizontal ? first.width : first.height) + this.#spacing;
-        return Math.max(this.#iconSize, stride * Math.max(1, this.#magnifySpread - 0.35));
+        return Math.max(snapshot.iconSize, stride * Math.max(1, snapshot.magnifySpread - 0.35));
     }
 
     #restingCenters(horizontal: boolean): number[] | null {
@@ -385,16 +325,8 @@ export class Dock {
     #restingCenter(child: Clutter.Actor, horizontal: boolean): number {
         const [x, y] = child.get_transformed_position();
         if (horizontal)
-            return x - child.translation_x + child.width / 2;
-        return y - child.translation_y + child.height / 2;
-    }
-
-    #iconFor(actor: Clutter.Actor): DockIcon | null {
-        for (const icon of this.#icons.values()) {
-            if (icon.actor === actor)
-                return icon;
-        }
-        return null;
+            return x + child.width / 2;
+        return y + child.height / 2;
     }
 
     #onCaptured(eventValue: unknown): boolean {
@@ -407,68 +339,19 @@ export class Dock {
                 this.#onPointer();
         }
         try {
-            return this.#scrollCaptured(eventValue);
+            const snapshot = this.#snapshot;
+            const consumed = consumeScroll(
+                eventValue,
+                snapshot?.scrollAction ?? 'cycle',
+                this.#scrollAccum,
+                snapshot?.isolateWorkspaces ?? false,
+                scrollEvent => this.#appForEvent(scrollEvent),
+            );
+            this.#scrollAccum = consumed.accum;
+            return consumed.stop ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
         } catch (error) {
             console.error('[gnome-dock] scroll failed', error);
             return Clutter.EVENT_PROPAGATE;
-        }
-    }
-
-    #scrollCaptured(eventValue: unknown): boolean {
-        const event = asEvent(eventValue);
-        if (!event || event.type() !== Clutter.EventType.SCROLL)
-            return Clutter.EVENT_PROPAGATE;
-
-        switch (this.#scrollAction) {
-            case 'nothing':
-                return Clutter.EVENT_PROPAGATE;
-            case 'workspace':
-                return this.#scrollBy(event, null);
-            case 'cycle':
-                return this.#scrollBy(event, this.#appForEvent(event));
-            default: {
-                const unexpected: never = this.#scrollAction;
-                throw new Error(`[gnome-dock] unknown scroll action ${String(unexpected)}`);
-            }
-        }
-    }
-
-    #scrollBy(event: Clutter.Event, app: Shell.App | null): boolean {
-        const step = this.#scrollStep(event);
-        if (step === 0)
-            return Clutter.EVENT_STOP;
-
-        if (this.#scrollAction === 'workspace')
-            switchWorkspace(step);
-        else if (app)
-            runClickAction(app, 'cycle', this.#isolate, step);
-        return Clutter.EVENT_STOP;
-    }
-
-    #scrollStep(event: Clutter.Event): -1 | 0 | 1 {
-        const direction = event.get_scroll_direction();
-        switch (direction) {
-            case Clutter.ScrollDirection.UP:
-            case Clutter.ScrollDirection.LEFT:
-                this.#scrollAccum = 0;
-                return -1;
-            case Clutter.ScrollDirection.DOWN:
-            case Clutter.ScrollDirection.RIGHT:
-                this.#scrollAccum = 0;
-                return 1;
-            case Clutter.ScrollDirection.SMOOTH: {
-                const [, dy] = event.get_scroll_delta();
-                this.#scrollAccum += dy;
-                if (Math.abs(this.#scrollAccum) < 1)
-                    return 0;
-                const step: -1 | 1 = this.#scrollAccum > 0 ? 1 : -1;
-                this.#scrollAccum = 0;
-                return step;
-            }
-            default: {
-                const unexpected: never = direction;
-                throw new Error(`[gnome-dock] unknown scroll direction ${String(unexpected)}`);
-            }
         }
     }
 
@@ -507,41 +390,19 @@ export class Dock {
             return;
         }
 
-        const centerX = area.x + (area.width - width) / 2;
-        const centerY = area.y + (area.height - height) / 2;
-        let x = centerX;
-        let y = centerY;
-        switch (snapshot.position) {
-            case 'bottom':
-                x = centerX;
-                y = area.y + area.height - height - snapshot.edgeMargin;
-                break;
-            case 'top':
-                x = centerX;
-                y = area.y + snapshot.edgeMargin;
-                break;
-            case 'left':
-                x = area.x + snapshot.edgeMargin;
-                y = centerY;
-                break;
-            case 'right':
-                x = area.x + area.width - width - snapshot.edgeMargin;
-                y = centerY;
-                break;
-            default: {
-                const unexpected: never = snapshot.position;
-                throw new Error(`[gnome-dock] unknown position ${String(unexpected)}`);
-            }
-        }
-
+        const spot = placeOn(
+            snapshot.position,
+            {x: area.x, y: area.y, width: area.width, height: area.height},
+            {width, height},
+            snapshot.edgeMargin,
+        );
         this.actor.set_size(width, height);
-        this.#homeX = Math.round(x);
-        this.#homeY = Math.round(y);
+        this.#homeX = Math.round(spot.x);
+        this.#homeY = Math.round(spot.y);
         this.#slotWidth = width;
         this.#slotHeight = height;
         this.#monitorIndex = monitor.index;
         this.#monitorRect = {x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height};
-        this.#dockPosition = snapshot.position;
         const edge = edgeTrigger(snapshot.position, this.#monitorRect, EDGE_PX);
         this.trigger.set_position(edge.x, edge.y);
         this.trigger.set_size(edge.width, edge.height);
@@ -617,79 +478,32 @@ export class Dock {
         this.#trackMagnify();
     }
 
-    #pointerOnIcons(): boolean {
-        const children = this.#box.get_children();
-        const first = children[0];
-        if (first === undefined)
+    #pointerOnIcons(snapshot: DockSettingsSnapshot): boolean {
+        const bounds = childBounds(this.#box.get_children());
+        if (bounds === null)
             return false;
-
         const [x, y] = global.get_pointer();
-        const rise = this.#iconSize * Math.max(0, this.#hoverScale / 100 - 1);
-        let minX = Number.POSITIVE_INFINITY;
-        let minY = Number.POSITIVE_INFINITY;
-        let maxX = Number.NEGATIVE_INFINITY;
-        let maxY = Number.NEGATIVE_INFINITY;
-        for (const child of children) {
-            const [cx, cy] = child.get_transformed_position();
-            minX = Math.min(minX, cx);
-            minY = Math.min(minY, cy);
-            maxX = Math.max(maxX, cx + child.width);
-            maxY = Math.max(maxY, cy + child.height);
-        }
-
-        switch (this.#dockPosition) {
-            case 'bottom':
-                return this.#hit(x, y, minX, minY - rise, maxX - minX, maxY - minY + rise);
-            case 'top':
-                return this.#hit(x, y, minX, minY, maxX - minX, maxY - minY + rise);
-            case 'left':
-                return this.#hit(x, y, minX, minY, maxX - minX + rise, maxY - minY);
-            case 'right':
-                return this.#hit(x, y, minX - rise, minY, maxX - minX + rise, maxY - minY);
-            default: {
-                const unexpected: never = this.#dockPosition;
-                throw new Error(`[gnome-dock] unknown position ${String(unexpected)}`);
-            }
-        }
+        const rise = snapshot.iconSize * Math.max(0, snapshot.hoverScale / 100 - 1);
+        return containsPoint(x, y, growAway(snapshot.position, bounds, rise));
     }
 
     #pointerOver(): boolean {
         const [x, y] = global.get_pointer();
         const [ax, ay] = this.actor.get_position();
-        if (this.#hit(x, y, ax, ay, this.actor.width, this.actor.height))
+        if (containsPoint(x, y, {x: ax, y: ay, width: this.actor.width, height: this.actor.height}))
             return true;
         const [tx, ty] = this.trigger.get_position();
-        if (this.#hit(x, y, tx, ty, this.trigger.width, this.trigger.height))
+        if (containsPoint(x, y, {x: tx, y: ty, width: this.trigger.width, height: this.trigger.height}))
             return true;
-        return this.#overApproach(x, y);
-    }
-
-    #overApproach(x: number, y: number): boolean {
-        if (!this.#shown)
+        const snapshot = this.#snapshot;
+        if (snapshot === null || !this.#shown)
             return false;
-        const monitor = this.#monitorRect;
-        switch (this.#dockPosition) {
-            case 'bottom': {
-                const top = this.#homeY + this.#slotHeight;
-                return this.#hit(x, y, this.#homeX, top, this.#slotWidth, monitor.y + monitor.height - top);
-            }
-            case 'top':
-                return this.#hit(x, y, this.#homeX, monitor.y, this.#slotWidth, this.#homeY - monitor.y);
-            case 'left':
-                return this.#hit(x, y, monitor.x, this.#homeY, this.#homeX - monitor.x, this.#slotHeight);
-            case 'right': {
-                const left = this.#homeX + this.#slotWidth;
-                return this.#hit(x, y, left, this.#homeY, monitor.x + monitor.width - left, this.#slotHeight);
-            }
-            default: {
-                const unexpected: never = this.#dockPosition;
-                throw new Error(`[gnome-dock] unknown position ${String(unexpected)}`);
-            }
-        }
-    }
-
-    #hit(x: number, y: number, left: number, top: number, width: number, height: number): boolean {
-        return width > 0 && height > 0 && x >= left && y >= top && x < left + width && y < top + height;
+        return containsPoint(x, y, approachGap(
+            snapshot.position,
+            {x: this.#homeX, y: this.#homeY},
+            {width: this.#slotWidth, height: this.#slotHeight},
+            this.#monitorRect,
+        ));
     }
 
     #cancelHide(): void {
@@ -700,7 +514,8 @@ export class Dock {
     }
 
     #syncVisibility(animate: boolean): void {
-        if (this.#slotWidth <= 0 || this.#slotHeight <= 0)
+        const snapshot = this.#snapshot;
+        if (snapshot === null || this.#slotWidth <= 0 || this.#slotHeight <= 0)
             return;
         if (this.#overview) {
             this.actor.hide();
@@ -709,9 +524,9 @@ export class Dock {
         }
         this.actor.show();
         this.trigger.show();
-        this.trigger.reactive = this.#intellihide;
+        this.trigger.reactive = snapshot.intellihide;
         const slot = {x: this.#homeX, y: this.#homeY, width: this.#slotWidth, height: this.#slotHeight};
-        const covered = this.#intellihide && this.#menusOpen === 0 && !this.#pointerInside;
+        const covered = snapshot.intellihide && this.#menusOpen === 0 && !this.#pointerInside;
         const tuck = covered && dockBlocked(slot, this.#monitorIndex);
         const appeared = tuck !== !this.#shown;
         this.#shown = !tuck;
@@ -722,7 +537,7 @@ export class Dock {
         this.actor.clip_to_allocation = tuck;
         this.#box.clip_to_allocation = tuck;
         const spot = tuck
-            ? tuckedSpot(this.#dockPosition, slot, this.#monitorRect)
+            ? tuckedSpot(snapshot.position, slot, this.#monitorRect)
             : slot;
         const x = Math.round(spot.x);
         const y = Math.round(spot.y);
@@ -757,28 +572,20 @@ export class Dock {
     }
 }
 
-function pivotFor(position: DockPosition): Graphene.Point {
-    switch (position) {
-        case 'bottom':
-            return new Graphene.Point({x: 0.5, y: 1});
-        case 'top':
-            return new Graphene.Point({x: 0.5, y: 0});
-        case 'left':
-            return new Graphene.Point({x: 0, y: 0.5});
-        case 'right':
-            return new Graphene.Point({x: 1, y: 0.5});
-        default: {
-            const unexpected: never = position;
-            throw new Error(`[gnome-dock] unknown position ${String(unexpected)}`);
-        }
+function childBounds(children: Clutter.Actor[]): ScreenRect | null {
+    const first = children[0];
+    if (first === undefined)
+        return null;
+    let minX = Number.POSITIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    for (const child of children) {
+        const [x, y] = child.get_transformed_position();
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x + child.width);
+        maxY = Math.max(maxY, y + child.height);
     }
-}
-
-function asEvent(value: unknown): Clutter.Event | null {
-    if (typeof value !== 'object' || value === null || !('type' in value))
-        return null;
-    const event = value as Clutter.Event;
-    if (typeof event.type !== 'function')
-        return null;
-    return event;
+    return {x: minX, y: minY, width: maxX - minX, height: maxY - minY};
 }

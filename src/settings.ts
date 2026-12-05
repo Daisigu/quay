@@ -16,54 +16,6 @@ export type ClickAction = typeof CLICK_ACTIONS[number];
 export const SCROLL_ACTIONS = ['nothing', 'cycle', 'workspace'] as const;
 export type ScrollAction = typeof SCROLL_ACTIONS[number];
 
-const INT_KEYS = [
-    'icon-size',
-    'spacing',
-    'padding-top',
-    'padding-right',
-    'padding-bottom',
-    'padding-left',
-    'icon-padding',
-    'edge-margin',
-    'border-radius',
-    'background-opacity',
-    'dot-size',
-    'dot-radius',
-    'dash-length',
-    'dash-width',
-    'dash-radius',
-    'indicator-gap',
-    'hover-scale',
-    'hover-duration',
-    'magnify-spread',
-] as const;
-
-const BOOL_KEYS = [
-    'show-favorites',
-    'show-running',
-    'isolate-workspaces',
-    'show-apps',
-    'hide-built-in-dock',
-    'intellihide',
-    'magnify',
-    'hover-highlight',
-] as const;
-
-const STRING_KEYS = [
-    'position',
-    'indicator-style',
-    'click-action',
-    'shift-click-action',
-    'middle-click-action',
-    'scroll-action',
-    'dash-color',
-] as const;
-
-type IntKey = typeof INT_KEYS[number];
-type BoolKey = typeof BOOL_KEYS[number];
-type StringKey = typeof STRING_KEYS[number];
-type SettingKey = IntKey | BoolKey | StringKey;
-
 export interface DockSettingsSnapshot {
     position: DockPosition;
     iconSize: number;
@@ -112,183 +64,44 @@ export class DockSettings {
     }
 
     getSnapshot(): DockSettingsSnapshot {
-        const snapshot: DockSettingsSnapshot = {
-            position: 'bottom',
-            iconSize: 0,
-            spacing: 0,
-            paddingTop: 0,
-            paddingRight: 0,
-            paddingBottom: 0,
-            paddingLeft: 0,
-            iconPadding: 0,
-            edgeMargin: 0,
-            borderRadius: 0,
-            backgroundOpacity: 0,
-            indicatorStyle: 'dot',
-            dotSize: 6,
-            dotRadius: 6,
-            dashLength: 20,
-            dashWidth: 4,
-            dashRadius: 4,
-            dashColor: '#ffffff',
-            indicatorGap: 4,
-            hoverScale: 200,
-            hoverDuration: 140,
-            magnifySpread: 3,
-            magnify: true,
-            hoverHighlight: true,
-            showFavorites: true,
-            showRunning: true,
-            isolateWorkspaces: false,
-            showApps: true,
-            hideBuiltInDock: true,
-            intellihide: true,
-            clickAction: 'minimize',
-            shiftClickAction: 'minimize',
-            middleClickAction: 'new-window',
-            scrollAction: 'cycle',
+        const settings = this.#settings;
+        const dashColor = settings.get_string('dash-color');
+        return {
+            position: oneOf(settings.get_string('position'), POSITIONS, 'bottom'),
+            iconSize: settings.get_int('icon-size'),
+            spacing: settings.get_int('spacing'),
+            paddingTop: settings.get_int('padding-top'),
+            paddingRight: settings.get_int('padding-right'),
+            paddingBottom: settings.get_int('padding-bottom'),
+            paddingLeft: settings.get_int('padding-left'),
+            iconPadding: settings.get_int('icon-padding'),
+            edgeMargin: settings.get_int('edge-margin'),
+            borderRadius: settings.get_int('border-radius'),
+            backgroundOpacity: settings.get_int('background-opacity'),
+            indicatorStyle: oneOf(settings.get_string('indicator-style'), INDICATOR_STYLES, 'dot'),
+            dotSize: settings.get_int('dot-size'),
+            dotRadius: settings.get_int('dot-radius'),
+            dashLength: settings.get_int('dash-length'),
+            dashWidth: settings.get_int('dash-width'),
+            dashRadius: settings.get_int('dash-radius'),
+            dashColor: dashColor.length > 0 ? dashColor : '#ffffff',
+            indicatorGap: settings.get_int('indicator-gap'),
+            hoverScale: settings.get_int('hover-scale'),
+            hoverDuration: settings.get_int('hover-duration'),
+            magnifySpread: settings.get_int('magnify-spread'),
+            magnify: settings.get_boolean('magnify'),
+            hoverHighlight: settings.get_boolean('hover-highlight'),
+            showFavorites: settings.get_boolean('show-favorites'),
+            showRunning: settings.get_boolean('show-running'),
+            isolateWorkspaces: settings.get_boolean('isolate-workspaces'),
+            showApps: settings.get_boolean('show-apps'),
+            hideBuiltInDock: settings.get_boolean('hide-built-in-dock'),
+            intellihide: settings.get_boolean('intellihide'),
+            clickAction: oneOf(settings.get_string('click-action'), CLICK_ACTIONS, 'minimize'),
+            shiftClickAction: oneOf(settings.get_string('shift-click-action'), CLICK_ACTIONS, 'minimize'),
+            middleClickAction: oneOf(settings.get_string('middle-click-action'), CLICK_ACTIONS, 'new-window'),
+            scrollAction: oneOf(settings.get_string('scroll-action'), SCROLL_ACTIONS, 'cycle'),
         };
-
-        for (const key of INT_KEYS)
-            this.#readInt(snapshot, key);
-        for (const key of BOOL_KEYS)
-            this.#readBool(snapshot, key);
-        for (const key of STRING_KEYS)
-            this.#readString(snapshot, key);
-
-        return snapshot;
-    }
-
-    #readInt(snapshot: DockSettingsSnapshot, key: IntKey): void {
-        const value = this.#settings.get_int(key);
-        switch (key) {
-            case 'icon-size':
-                snapshot.iconSize = value;
-                break;
-            case 'spacing':
-                snapshot.spacing = value;
-                break;
-            case 'padding-top':
-                snapshot.paddingTop = value;
-                break;
-            case 'padding-right':
-                snapshot.paddingRight = value;
-                break;
-            case 'padding-bottom':
-                snapshot.paddingBottom = value;
-                break;
-            case 'padding-left':
-                snapshot.paddingLeft = value;
-                break;
-            case 'icon-padding':
-                snapshot.iconPadding = value;
-                break;
-            case 'edge-margin':
-                snapshot.edgeMargin = value;
-                break;
-            case 'border-radius':
-                snapshot.borderRadius = value;
-                break;
-            case 'background-opacity':
-                snapshot.backgroundOpacity = value;
-                break;
-            case 'dot-size':
-                snapshot.dotSize = value;
-                break;
-            case 'dot-radius':
-                snapshot.dotRadius = value;
-                break;
-            case 'dash-length':
-                snapshot.dashLength = value;
-                break;
-            case 'dash-width':
-                snapshot.dashWidth = value;
-                break;
-            case 'dash-radius':
-                snapshot.dashRadius = value;
-                break;
-            case 'indicator-gap':
-                snapshot.indicatorGap = value;
-                break;
-            case 'hover-scale':
-                snapshot.hoverScale = value;
-                break;
-            case 'hover-duration':
-                snapshot.hoverDuration = value;
-                break;
-            case 'magnify-spread':
-                snapshot.magnifySpread = value;
-                break;
-            default: {
-                const unexpected: never = key;
-                throw new Error(`[gnome-dock] unknown key ${String(unexpected)}`);
-            }
-        }
-    }
-
-    #readBool(snapshot: DockSettingsSnapshot, key: BoolKey): void {
-        const value = this.#settings.get_boolean(key);
-        switch (key) {
-            case 'show-favorites':
-                snapshot.showFavorites = value;
-                break;
-            case 'show-running':
-                snapshot.showRunning = value;
-                break;
-            case 'isolate-workspaces':
-                snapshot.isolateWorkspaces = value;
-                break;
-            case 'show-apps':
-                snapshot.showApps = value;
-                break;
-            case 'hide-built-in-dock':
-                snapshot.hideBuiltInDock = value;
-                break;
-            case 'intellihide':
-                snapshot.intellihide = value;
-                break;
-            case 'magnify':
-                snapshot.magnify = value;
-                break;
-            case 'hover-highlight':
-                snapshot.hoverHighlight = value;
-                break;
-            default: {
-                const unexpected: never = key;
-                throw new Error(`[gnome-dock] unknown key ${String(unexpected)}`);
-            }
-        }
-    }
-
-    #readString(snapshot: DockSettingsSnapshot, key: StringKey): void {
-        const value = this.#settings.get_string(key);
-        switch (key) {
-            case 'position':
-                snapshot.position = oneOf(value, POSITIONS, 'bottom');
-                break;
-            case 'indicator-style':
-                snapshot.indicatorStyle = oneOf(value, INDICATOR_STYLES, 'dot');
-                break;
-            case 'click-action':
-                snapshot.clickAction = oneOf(value, CLICK_ACTIONS, 'minimize');
-                break;
-            case 'shift-click-action':
-                snapshot.shiftClickAction = oneOf(value, CLICK_ACTIONS, 'minimize');
-                break;
-            case 'middle-click-action':
-                snapshot.middleClickAction = oneOf(value, CLICK_ACTIONS, 'new-window');
-                break;
-            case 'scroll-action':
-                snapshot.scrollAction = oneOf(value, SCROLL_ACTIONS, 'cycle');
-                break;
-            case 'dash-color':
-                snapshot.dashColor = value.length > 0 ? value : '#ffffff';
-                break;
-            default: {
-                const unexpected: never = key;
-                throw new Error(`[gnome-dock] unknown key ${String(unexpected)}`);
-            }
-        }
     }
 }
 
@@ -299,5 +112,3 @@ function oneOf<T extends string>(value: string, allowed: readonly T[], fallback:
     }
     return fallback;
 }
-
-export type {SettingKey};

@@ -3,14 +3,7 @@
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 
-import type {DockPosition} from '../settings.js';
-
-export interface ScreenRect {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-}
+import type {ScreenRect} from './edge.js';
 
 export function dockBlocked(slot: ScreenRect, monitorIndex: number): boolean {
     if (global.display.get_monitor_in_fullscreen(monitorIndex))
@@ -33,50 +26,6 @@ export function dockBlocked(slot: ScreenRect, monitorIndex: number): boolean {
             return true;
     }
     return false;
-}
-
-export function tuckedSpot(position: DockPosition, slot: ScreenRect, monitor: ScreenRect): ScreenRect {
-    switch (position) {
-        case 'bottom':
-            return {...slot, y: monitor.y + monitor.height};
-        case 'top':
-            return {...slot, y: monitor.y - slot.height};
-        case 'left':
-            return {...slot, x: monitor.x - slot.width};
-        case 'right':
-            return {...slot, x: monitor.x + monitor.width};
-        default: {
-            const unexpected: never = position;
-            throw new Error(`[gnome-dock] unknown position ${String(unexpected)}`);
-        }
-    }
-}
-
-export function edgeTrigger(position: DockPosition, monitor: ScreenRect, thickness: number): ScreenRect {
-    switch (position) {
-        case 'bottom':
-            return {
-                x: monitor.x,
-                y: monitor.y + monitor.height - thickness,
-                width: monitor.width,
-                height: thickness,
-            };
-        case 'top':
-            return {x: monitor.x, y: monitor.y, width: monitor.width, height: thickness};
-        case 'left':
-            return {x: monitor.x, y: monitor.y, width: thickness, height: monitor.height};
-        case 'right':
-            return {
-                x: monitor.x + monitor.width - thickness,
-                y: monitor.y,
-                width: thickness,
-                height: monitor.height,
-            };
-        default: {
-            const unexpected: never = position;
-            throw new Error(`[gnome-dock] unknown position ${String(unexpected)}`);
-        }
-    }
 }
 
 function windowsOnMonitor(monitorIndex: number): Meta.Window[] {

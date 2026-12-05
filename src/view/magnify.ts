@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-export interface MagnifySample {
-    scale: number;
-    shift: number;
-}
-
 // Cosine lobe from the Dock patent: size = h + (H − h) cos(π d / 2W).
 // d is the distance to the resting center. Centers are not moved, so the
 // row does not travel as the cursor crosses it.
@@ -13,14 +8,11 @@ export function magnifySamples(
     centers: number[],
     range: number,
     maxScale: number,
-): MagnifySample[] {
+): number[] {
     if (centers.length === 0 || range <= 0 || maxScale <= 1)
-        return centers.map(() => ({scale: 1, shift: 0}));
+        return centers.map(() => 1);
 
-    return centers.map(center => ({
-        scale: scaleAt(Math.abs(cursor - center), range, maxScale),
-        shift: 0,
-    }));
+    return centers.map(center => scaleAt(Math.abs(cursor - center), range, maxScale));
 }
 
 function scaleAt(distance: number, range: number, maxScale: number): number {
