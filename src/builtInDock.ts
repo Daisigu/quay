@@ -26,11 +26,15 @@ export class BuiltInDock {
     }
 
     #suppress(): void {
-        if (!this.#enabled().includes(UBUNTU_DOCK))
+        if (this.#disabled().includes(UBUNTU_DOCK))
             return;
 
         this.#settings.set_boolean(SUPPRESSED_KEY, true);
         this.#setEnabled(false);
+    }
+
+    #disabled(): string[] {
+        return this.#shell.get_strv('disabled-extensions');
     }
 
     #restore(): void {

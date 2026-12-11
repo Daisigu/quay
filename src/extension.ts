@@ -73,7 +73,6 @@ export default class GnomeDockExtension extends Extension {
             this.#idleId = 0;
         }
 
-        this.#builtIn?.restore();
         this.#builtIn = null;
 
         this.#tracker?.destroy();

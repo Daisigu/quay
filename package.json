@@ -5,11 +5,17 @@
   "type": "module",
   "license": "GPL-2.0-or-later",
   "description": "Quay, a dock for GNOME Shell",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
   "devDependencies": {
     "@girs/adw-1": "4.9.0",
     "@girs/gjs": "4.9.0",
     "@girs/gnome-shell": "50.0.4",
     "@girs/gtk-4.0": "4.9.0",
-    "typescript": "7.0.2"
+    "@types/node": "^26.6.12",
+    "typescript": "7.0.2",
+    "vitest": "^5.1.2"
   }
 }
