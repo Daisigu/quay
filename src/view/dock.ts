@@ -27,6 +27,7 @@ import {
     type ScreenRect,
 } from './edge.js';
 import {asEvent} from './event.js';
+import {edgeTriggerReactive, shouldTuckDock} from './hidePolicy.js';
 import {animatePosition} from './hover.js';
 import {IconFace} from './iconFace.js';
 import {magnifySamples} from './magnify.js';
@@ -512,12 +513,26 @@ export class Dock {
             this.trigger.hide();
             return;
         }
+        const fullscreen = global.display.get_monitor_in_fullscreen(this.#monitorIndex);
         this.actor.show();
-        this.trigger.show();
-        this.trigger.reactive = snapshot.intellihide;
+        this.trigger.reactive = edgeTriggerReactive(snapshot.intellihide, fullscreen);
+        if (fullscreen) {
+            this.trigger.hide();
+            if (this.#pointerInside) {
+                this.#pointerInside = false;
+                this.#cancelHide();
+            }
+        } else {
+            this.trigger.show();
+        }
         const slot = {x: this.#homeX, y: this.#homeY, width: this.#slotWidth, height: this.#slotHeight};
-        const covered = snapshot.intellihide && this.#menusOpen === 0 && !this.#pointerInside;
-        const tuck = covered && dockBlocked(slot, this.#monitorIndex);
+        const tuck = shouldTuckDock({
+            intellihide: snapshot.intellihide,
+            menusOpen: this.#menusOpen,
+            pointerInside: this.#pointerInside,
+            monitorFullscreen: fullscreen,
+            blocked: dockBlocked(slot, this.#monitorIndex),
+        });
         const appeared = tuck !== !this.#shown;
         this.#shown = !tuck;
         if (tuck) {
